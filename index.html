@@ -9,7 +9,7 @@
 *{box-sizing:border-box}html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);padding-top:env(safe-area-inset-top)}
 [hidden]{display:none!important}
-.view{height:100%;display:flex;flex-direction:column;max-width:520px;margin:0 auto}
+.view{height:100vh;height:100dvh;display:flex;flex-direction:column;max-width:520px;margin:0 auto}
 #auth{padding:10vh 24px 24px;gap:12px;overflow:auto}
 h1{font-size:2.4rem;margin:0;letter-spacing:-.03em}.sub{margin:0 0 8px;color:var(--mute)}
 input{font:inherit;padding:14px 16px;border:2px solid var(--ink);border-radius:16px;background:#fff;color:var(--ink);width:100%}
@@ -36,6 +36,12 @@ nav{display:flex;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-botto
 .empty{text-align:center;color:var(--mute);margin-top:20vh}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%;text-align:center}#toast.on{opacity:1}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+article{content-visibility:auto;contain-intrinsic-size:auto 460px}
+.cm{padding:4px 6px 0}.cm p{margin:6px 0;font-size:.92rem;line-height:1.35}.cm small{color:var(--mute)}
+.cf{display:flex;gap:8px;margin-top:8px}.cf input{padding:10px 14px;border-radius:999px;font-size:.95rem}
+.cf button{background:var(--pop);border:2px solid var(--ink);border-radius:999px;padding:0 16px;font-weight:700}
+.more{display:block;margin:0 auto 16px}
+.act{padding:8px 6px 0}.lk{background:none;border:2px solid var(--ink);border-radius:999px;padding:4px 12px;font-weight:700}.lk.on{background:var(--pop)}
 </style></head><body>
 <section id="auth" class="view">
  <h1>Khoảnh Khắc</h1><p class="sub">Ảnh chụp tại chỗ, chỉ dành cho nhóm bạn.</p>
@@ -62,7 +68,7 @@ nav{display:flex;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-botto
 <div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.79.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script>try{document.getElementById('dbg').textContent='v2 · '+new URL(SUPABASE_URL).host+' · khoá '+SUPABASE_ANON_KEY.length+' ký tự'}catch(e){document.getElementById('dbg').textContent='v2 · config.js chưa đúng: '+e.message}</script>
+<script>try{document.getElementById('dbg').textContent='v4 · '+new URL(SUPABASE_URL).host+' · khoá '+SUPABASE_ANON_KEY.length+' ký tự'}catch(e){document.getElementById('dbg').textContent='v4 · config.js chưa đúng: '+e.message}</script>
 <script>
 const $=s=>document.querySelector(s),sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 let me=null,mode='in',facing='user',stream,blob,chan;
@@ -92,44 +98,78 @@ $('#go').onclick=async()=>{
  $('#go').disabled=false};
 
 sb.auth.onAuthStateChange((_e,s)=>{const was=me?.id;me=s?.user||null;$('#auth').hidden=!!me;$('#app').hidden=!me;
- if(me&&me.id!==was){tab('feed');live()}
+ if(me&&me.id!==was)setTimeout(async()=>{await loadNames();tab('feed');live()},0);
  if(!me){stopCam();if(chan){sb.removeChannel(chan);chan=null}}});
 $('#out').onclick=()=>sb.auth.signOut();
 
-async function loadFeed(){
- const{data,error}=await sb.from('photos').select('id,path,caption,created_at,user_id,profiles(name)').order('created_at',{ascending:false}).limit(40);
- if(error){toast('Chưa tải được bảng tin.');return}
- $('#feed').innerHTML=data.length?data.map(p=>{const n=p.profiles?.name||'Bạn';
-  return `<article><img src="${pub(p.path)}" loading="lazy" alt="Ảnh của ${esc(n)}"><div class="meta"><i>${esc(n[0]).toUpperCase()}</i><div><b>${esc(n)}</b> <small>${ago(p.created_at)}</small>${p.caption?`<p>${esc(p.caption)}</p>`:''}</div>${p.user_id===me.id?`<button class="x" data-id="${p.id}" data-path="${p.path}">Xoá</button>`:''}</div></article>`}).join(''):'<p class="empty">Chưa có ảnh nào. Bấm "Chụp" để mở đầu nhóm.</p>'}
-$('#feed').onclick=async e=>{const b=e.target.closest('.x');if(!b||!confirm('Xoá ảnh này?'))return;
- await sb.from('photos').delete().eq('id',b.dataset.id);await sb.storage.from('photos').remove([b.dataset.path]);loadFeed()};
-function live(){chan=sb.channel('photos').on('postgres_changes',{event:'*',schema:'public',table:'photos'},p=>{
- if(p.eventType==='INSERT'&&p.new.user_id!==me?.id)toast('Có ảnh mới từ bạn bè');if(!$('#feed').hidden)loadFeed()}).subscribe()}
+let names={},oldest=null,lastLoad=0;const PAGE=12;
+const uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
+const tm=ms=>new Promise((_,r)=>setTimeout(()=>r(new Error('mạng chậm, thử lại nhé')),ms));
+async function loadNames(){const{data}=await sb.from('profiles').select('id,name');(data||[]).forEach(p=>names[p.id]=p.name)}
+const cmHTML=c=>`<p id="c${c.id}"><b>${esc(names[c.user_id]||'Bạn')}</b> ${esc(c.body)} <small>${ago(c.created_at)}</small>${c.user_id===me.id?` <button class="x" data-dc="${c.id}">Xoá</button>`:''}</p>`;
+const cardHTML=(p,cs=[],ls=[])=>{const on=ls.includes(me.id);const n=names[p.user_id]||'Bạn';return `<article id="p${p.id}"><img src="${pub(p.path)}" loading="lazy" decoding="async" alt="Ảnh của ${esc(n)}"><div class="meta"><i>${esc(n[0]||'B').toUpperCase()}</i><div><b>${esc(n)}</b> <small>${ago(p.created_at)}</small>${p.caption?`<p>${esc(p.caption)}</p>`:''}</div>${p.user_id===me.id?`<button class="x" data-id="${p.id}" data-path="${p.path}">Xoá</button>`:''}</div><div class="act"><button class="lk${on?' on':''}" data-l="${p.id}" aria-pressed="${on}">${on?'❤️':'🤍'} <span>${ls.length}</span></button></div><div class="cm">${cs.map(cmHTML).join('')}</div><div class="cf"><input maxlength="200" placeholder="Viết bình luận…" aria-label="Bình luận"><button data-c="${p.id}">Gửi</button></div></article>`};
+function addComment(c){const b=document.querySelector('#p'+c.photo_id+' .cm');if(b&&!document.getElementById('c'+c.id))b.insertAdjacentHTML('beforeend',cmHTML(c))}
+async function loadFeed(more){
+ const f=$('#feed');if(!more){oldest=null;lastLoad=Date.now()}
+ let q=sb.from('photos').select('id,path,caption,created_at,user_id').order('created_at',{ascending:false}).limit(PAGE+1);
+ if(more&&oldest)q=q.lt('created_at',oldest);
+ const{data,error}=await q;if(error){toast('Chưa tải được bảng tin: '+error.message);return}
+ const rows=data.slice(0,PAGE),ids=rows.map(r=>r.id),by={},lk={};
+ if(ids.length){const[{data:cs},{data:rs}]=await Promise.all([sb.from('comments').select('id,photo_id,user_id,body,created_at').in('photo_id',ids).order('created_at'),sb.from('reactions').select('photo_id,user_id').in('photo_id',ids)]);(cs||[]).forEach(c=>(by[c.photo_id]=by[c.photo_id]||[]).push(c));(rs||[]).forEach(r=>(lk[r.photo_id]=lk[r.photo_id]||[]).push(r.user_id))}
+ const html=rows.map(p=>cardHTML(p,by[p.id]||[],lk[p.id]||[])).join('');
+ if(more){f.querySelector('.more')?.remove();f.insertAdjacentHTML('beforeend',html)}
+ else f.innerHTML=html||'<p class="empty">Chưa có ảnh nào. Bấm "Chụp" để mở đầu nhóm.</p>';
+ if(rows.length)oldest=rows[rows.length-1].created_at;
+ if(data.length>PAGE)f.insertAdjacentHTML('beforeend','<button class="ghost more">Xem thêm ảnh cũ</button>')}
+function setLike(t,on,c){t.classList.toggle('on',on);t.setAttribute('aria-pressed',on);t.firstChild.textContent=on?'❤️ ':'🤍 ';t.querySelector('span').textContent=Math.max(0,c)}
+async function toggleLike(t){const id=t.dataset.l,on=t.classList.contains('on'),n=+t.querySelector('span').textContent;setLike(t,!on,n+(on?-1:1));
+ const{error}=on?await sb.from('reactions').delete().eq('photo_id',id).eq('user_id',me.id):await sb.from('reactions').insert({photo_id:id});
+ if(error){setLike(t,on,n);toast('Chưa thả tim được: '+error.message)}}
+$('#feed').onclick=async e=>{const t=e.target.closest('button')||e.target,d=t.dataset;
+ if(d.l)return toggleLike(t);
+ if(t.classList.contains('more')){t.disabled=true;return loadFeed(true)}
+ if(d.dc){await sb.from('comments').delete().eq('id',d.dc);document.getElementById('c'+d.dc)?.remove();return}
+ if(d.c){const i=t.previousElementSibling,body=i.value.trim();if(!body)return;t.disabled=true;
+  const{data,error}=await sb.from('comments').insert({photo_id:d.c,body}).select().single();t.disabled=false;
+  if(error)toast('Chưa gửi được bình luận: '+error.message);else{i.value='';addComment(data)}return}
+ if(d.id&&confirm('Xoá ảnh này?')){await sb.from('photos').delete().eq('id',d.id);await sb.storage.from('photos').remove([d.path]);document.getElementById('p'+d.id)?.remove()}};
+$('#feed').onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('.cf input'))e.target.nextElementSibling.click()};
+function live(){chan=sb.channel('kk')
+ .on('postgres_changes',{event:'INSERT',schema:'public',table:'photos'},async p=>{const r=p.new;if(!names[r.user_id])await loadNames();
+  if(r.user_id!==me?.id)toast('Có ảnh mới từ bạn bè');const f=$('#feed');
+  if(f.hidden||document.getElementById('p'+r.id))return;f.querySelector('.empty')?.remove();f.insertAdjacentHTML('afterbegin',cardHTML(r))})
+ .on('postgres_changes',{event:'DELETE',schema:'public',table:'photos'},p=>document.getElementById('p'+p.old.id)?.remove())
+ .on('postgres_changes',{event:'INSERT',schema:'public',table:'comments'},p=>addComment(p.new))
+ .on('postgres_changes',{event:'*',schema:'public',table:'reactions'},p=>{const r=p.eventType==='DELETE'?p.old:p.new;if(!r||r.user_id===me?.id)return;
+  const s=document.querySelector('#p'+r.photo_id+' .lk span');if(s)s.textContent=Math.max(0,+s.textContent+(p.eventType==='DELETE'?-1:1))})
+ .subscribe()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCam();else if(me&&!$('#cam').hidden&&!blob)startCam()});
 
 function tab(t){$('#feed').hidden=t!=='feed';$('#cam').hidden=t!=='cam';$('#nF').classList.toggle('on',t==='feed');$('#nC').classList.toggle('on',t==='cam');
- if(t==='cam'){reset();startCam()}else{stopCam();loadFeed()}}
+ if(t==='cam'){reset();startCam()}else{stopCam();if(Date.now()-lastLoad>20000||!$('#feed').children.length)loadFeed()}}
 $('#nF').onclick=()=>tab('feed');$('#nC').onclick=()=>tab('cam');
 
 function stopCam(){stream?.getTracks().forEach(t=>t.stop());stream=null}
 async function startCam(){stopCam();
- try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:1280}},audio:false});
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:960},height:{ideal:960}},audio:false});
   $('#vid').srcObject=stream;$('#vid').style.transform=facing==='user'?'scaleX(-1)':'none'}
  catch{toast('Không mở được camera. Hãy cho phép quyền camera cho trang này.')}}
 function reset(){blob=null;$('#pv').hidden=true;$('#vid').hidden=false;$('#cap').hidden=true;$('#cap').value='';$('#r1').hidden=false;$('#r2').hidden=true}
 $('#flip').onclick=()=>{facing=facing==='user'?'environment':'user';startCam()};
 $('#shot').onclick=()=>{const v=$('#vid');if(!v.videoWidth)return;
- const s=Math.min(v.videoWidth,v.videoHeight),n=Math.min(s,800),c=document.createElement('canvas');c.width=c.height=n;
+ const s=Math.min(v.videoWidth,v.videoHeight),n=Math.min(s,720),c=document.createElement('canvas');c.width=c.height=n;
  const x=c.getContext('2d');if(facing==='user'){x.translate(n,0);x.scale(-1,1)}
  x.drawImage(v,(v.videoWidth-s)/2,(v.videoHeight-s)/2,s,s,0,0,n,n);
- c.toBlob(b=>{blob=b;$('#pv').src=URL.createObjectURL(b);$('#pv').hidden=false;$('#vid').hidden=true;$('#cap').hidden=false;$('#r1').hidden=true;$('#r2').hidden=false},'image/jpeg',.75)};
+ c.toBlob(b=>{blob=b;$('#pv').src=URL.createObjectURL(b);$('#pv').hidden=false;$('#vid').hidden=true;$('#cap').hidden=false;$('#r1').hidden=true;$('#r2').hidden=false},'image/jpeg',.7)};
 $('#again').onclick=reset;
-$('#post').onclick=async()=>{if(!blob)return;const b=$('#post');b.disabled=true;b.textContent='Đang đăng…';
- const path=`${me.id}/${crypto.randomUUID()}.jpg`;
- let{error}=await sb.storage.from('photos').upload(path,blob,{contentType:'image/jpeg',cacheControl:'31536000'});
- if(!error)({error}=await sb.from('photos').insert({path,caption:$('#cap').value.trim()||null}));
+$('#post').onclick=async()=>{if(!blob)return;const b=$('#post');b.disabled=true;b.textContent='Đang đăng…';let error;
+ try{const path=`${me.id}/${uid()}.jpg`;
+  ({error}=await Promise.race([sb.storage.from('photos').upload(path,blob,{contentType:'image/jpeg',cacheControl:'31536000'}),tm(30000)]));
+  if(!error)({error}=await Promise.race([sb.from('photos').insert({path,caption:$('#cap').value.trim()||null}),tm(15000)]))
+ }catch(e){error=e}
  b.disabled=false;b.textContent='Đăng';
- if(error){toast('Chưa đăng được ảnh. Thử lại nhé.');return}
- toast('Đã đăng!');tab('feed')};
+ if(error){toast('Chưa đăng được ảnh: '+(error.message||''));return}
+ toast('Đã đăng!');lastLoad=0;tab('feed')};
 
 if(/iphone|ipad/i.test(navigator.userAgent)&&!navigator.standalone)$('#ios').hidden=false;
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
