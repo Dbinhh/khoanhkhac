@@ -46,6 +46,7 @@ nav{display:flex;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-botto
  <input id="code" placeholder="Mã mời của nhóm" hidden>
  <button id="go" class="pri">Đăng nhập</button><p id="msg" class="msg"></p>
  <p id="ios" class="hint" hidden>Trên iPhone: bấm nút Chia sẻ, chọn "Thêm vào MH chính" để cài app.</p>
+ <p id="dbg" class="hint"></p>
 </section>
 <section id="app" class="view" hidden>
  <header><b>Khoảnh Khắc</b><button id="out" class="ghost">Đăng xuất</button></header>
@@ -61,6 +62,7 @@ nav{display:flex;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-botto
 <div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.79.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
+<script>try{document.getElementById('dbg').textContent='v2 · '+new URL(SUPABASE_URL).host+' · khoá '+SUPABASE_ANON_KEY.length+' ký tự'}catch(e){document.getElementById('dbg').textContent='v2 · config.js chưa đúng: '+e.message}</script>
 <script>
 const $=s=>document.querySelector(s),sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 let me=null,mode='in',facing='user',stream,blob,chan;
