@@ -1,0 +1,133 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#e8e3ff"><title>Khoảnh Khắc</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Khoảnh Khắc">
+<style>
+:root{--bg:#e8e3ff;--ink:#231f3d;--mute:#6d6890;--pop:#ffd23f;font-family:ui-rounded,"SF Pro Rounded",Nunito,system-ui,sans-serif}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);padding-top:env(safe-area-inset-top)}
+[hidden]{display:none!important}
+.view{height:100%;display:flex;flex-direction:column;max-width:520px;margin:0 auto}
+#auth{padding:10vh 24px 24px;gap:12px;overflow:auto}
+h1{font-size:2.4rem;margin:0;letter-spacing:-.03em}.sub{margin:0 0 8px;color:var(--mute)}
+input{font:inherit;padding:14px 16px;border:2px solid var(--ink);border-radius:16px;background:#fff;color:var(--ink);width:100%}
+button{font:inherit;cursor:pointer;border:0;color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.tabs{display:flex;gap:8px}.tabs button,nav button{flex:1;padding:10px;border-radius:999px;background:transparent;font-weight:600}
+.tabs .on,nav .on{background:var(--ink);color:#fff}
+.pri{background:var(--pop);border:2px solid var(--ink);padding:14px;border-radius:16px;font-weight:700}
+.ghost{background:none;text-decoration:underline;padding:8px}
+.msg,.hint{color:var(--mute);margin:0;min-height:1.2em}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 20px}header b{font-size:1.3rem;letter-spacing:-.02em}
+main{flex:1;overflow:auto;padding:4px 16px 16px}
+article{background:#fff;border:2px solid var(--ink);border-radius:28px;padding:10px;margin-bottom:20px;box-shadow:4px 4px 0 var(--ink)}
+article img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:20px;background:#ddd;display:block}
+.meta{display:flex;gap:10px;padding:10px 6px 4px;align-items:flex-start}.meta>div{flex:1}.meta p{margin:4px 0 0}
+.meta i{width:36px;height:36px;border-radius:50%;background:var(--pop);border:2px solid var(--ink);display:grid;place-items:center;font-style:normal;font-weight:700}
+.meta small{color:var(--mute)}.x{background:none;color:var(--mute);font-size:.85rem;padding:4px}
+.frame{aspect-ratio:1;border-radius:32px;overflow:hidden;border:2px solid var(--ink);background:#000}
+.frame video,.frame img{width:100%;height:100%;object-fit:cover;display:block}
+#cap{margin-top:14px}.row{display:flex;align-items:center;justify-content:space-between;padding:18px 4px}.row>*{flex:1}.row .shutter{flex:none}
+.row .pri{margin-left:12px}
+.shutter{width:76px;height:76px;border-radius:50%;background:var(--pop);border:4px solid var(--ink);box-shadow:0 0 0 6px #fff}
+nav{display:flex;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:2px solid var(--ink)}
+.empty{text-align:center;color:var(--mute);margin-top:20vh}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%;text-align:center}#toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<section id="auth" class="view">
+ <h1>Khoảnh Khắc</h1><p class="sub">Ảnh chụp tại chỗ, chỉ dành cho nhóm bạn.</p>
+ <div class="tabs"><button id="tL" class="on">Đăng nhập</button><button id="tS">Tạo tài khoản</button></div>
+ <input id="name" placeholder="Tên hiển thị" maxlength="30" hidden>
+ <input id="email" type="email" placeholder="Email" autocomplete="email">
+ <input id="pass" type="password" placeholder="Mật khẩu (ít nhất 6 ký tự)" autocomplete="current-password">
+ <input id="code" placeholder="Mã mời của nhóm" hidden>
+ <button id="go" class="pri">Đăng nhập</button><p id="msg" class="msg"></p>
+ <p id="ios" class="hint" hidden>Trên iPhone: bấm nút Chia sẻ, chọn "Thêm vào MH chính" để cài app.</p>
+</section>
+<section id="app" class="view" hidden>
+ <header><b>Khoảnh Khắc</b><button id="out" class="ghost">Đăng xuất</button></header>
+ <main id="feed"></main>
+ <main id="cam" hidden>
+  <div class="frame"><video id="vid" playsinline muted autoplay></video><img id="pv" alt="Ảnh vừa chụp" hidden></div>
+  <input id="cap" placeholder="Thêm vài chữ (không bắt buộc)" maxlength="80" hidden>
+  <div class="row" id="r1"><button id="flip" class="ghost">Đổi camera</button><button id="shot" class="shutter" aria-label="Chụp ảnh"></button><span></span></div>
+  <div class="row" id="r2" hidden><button id="again" class="ghost">Chụp lại</button><button id="post" class="pri">Đăng</button></div>
+ </main>
+ <nav><button id="nF" class="on">Bảng tin</button><button id="nC">Chụp</button></nav>
+</section>
+<div id="toast" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.79.0/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+const $=s=>document.querySelector(s),sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+let me=null,mode='in',facing='user',stream,blob,chan;
+const toast=t=>{const e=$('#toast');e.textContent=t;e.className='on';clearTimeout(toast.t);toast.t=setTimeout(()=>e.className='',2800)};
+const esc=s=>(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ago=d=>{const s=(Date.now()-new Date(d))/1e3;if(s<60)return'vừa xong';if(s<3600)return Math.floor(s/60)+' phút trước';if(s<86400)return Math.floor(s/3600)+' giờ trước';return new Date(d).toLocaleDateString('vi-VN')};
+const pub=p=>sb.storage.from('photos').getPublicUrl(p).data.publicUrl;
+
+function setMode(m){mode=m;$('#tL').classList.toggle('on',m==='in');$('#tS').classList.toggle('on',m==='up');$('#name').hidden=$('#code').hidden=m==='in';$('#go').textContent=m==='in'?'Đăng nhập':'Tạo tài khoản';$('#msg').textContent=''}
+$('#tL').onclick=()=>setMode('in');$('#tS').onclick=()=>setMode('up');
+$('#go').onclick=async()=>{
+ const email=$('#email').value.trim(),password=$('#pass').value,msg=$('#msg');msg.textContent='';
+ if(!email||password.length<6){msg.textContent='Nhập email và mật khẩu (ít nhất 6 ký tự).';return}
+ $('#go').disabled=true;
+ if(mode==='in'){const{error}=await sb.auth.signInWithPassword({email,password});if(error)msg.textContent='Email hoặc mật khẩu chưa đúng.'}
+ else{
+  const name=$('#name').value.trim(),invite_code=$('#code').value.trim();
+  if(!name||!invite_code)msg.textContent='Nhập tên hiển thị và mã mời.';
+  else{
+   const{data:ok}=await sb.rpc('check_invite',{code:invite_code});
+   if(!ok)msg.textContent='Mã mời chưa đúng.';
+   else{const{error}=await sb.auth.signUp({email,password,options:{data:{name,invite_code}}});
+    if(error)msg.textContent=/already/i.test(error.message)?'Email này đã có tài khoản.':'Chưa tạo được tài khoản: '+error.message}
+  }
+ }
+ $('#go').disabled=false};
+
+sb.auth.onAuthStateChange((_e,s)=>{const was=me?.id;me=s?.user||null;$('#auth').hidden=!!me;$('#app').hidden=!me;
+ if(me&&me.id!==was){tab('feed');live()}
+ if(!me){stopCam();if(chan){sb.removeChannel(chan);chan=null}}});
+$('#out').onclick=()=>sb.auth.signOut();
+
+async function loadFeed(){
+ const{data,error}=await sb.from('photos').select('id,path,caption,created_at,user_id,profiles(name)').order('created_at',{ascending:false}).limit(40);
+ if(error){toast('Chưa tải được bảng tin.');return}
+ $('#feed').innerHTML=data.length?data.map(p=>{const n=p.profiles?.name||'Bạn';
+  return `<article><img src="${pub(p.path)}" loading="lazy" alt="Ảnh của ${esc(n)}"><div class="meta"><i>${esc(n[0]).toUpperCase()}</i><div><b>${esc(n)}</b> <small>${ago(p.created_at)}</small>${p.caption?`<p>${esc(p.caption)}</p>`:''}</div>${p.user_id===me.id?`<button class="x" data-id="${p.id}" data-path="${p.path}">Xoá</button>`:''}</div></article>`}).join(''):'<p class="empty">Chưa có ảnh nào. Bấm "Chụp" để mở đầu nhóm.</p>'}
+$('#feed').onclick=async e=>{const b=e.target.closest('.x');if(!b||!confirm('Xoá ảnh này?'))return;
+ await sb.from('photos').delete().eq('id',b.dataset.id);await sb.storage.from('photos').remove([b.dataset.path]);loadFeed()};
+function live(){chan=sb.channel('photos').on('postgres_changes',{event:'*',schema:'public',table:'photos'},p=>{
+ if(p.eventType==='INSERT'&&p.new.user_id!==me?.id)toast('Có ảnh mới từ bạn bè');if(!$('#feed').hidden)loadFeed()}).subscribe()}
+
+function tab(t){$('#feed').hidden=t!=='feed';$('#cam').hidden=t!=='cam';$('#nF').classList.toggle('on',t==='feed');$('#nC').classList.toggle('on',t==='cam');
+ if(t==='cam'){reset();startCam()}else{stopCam();loadFeed()}}
+$('#nF').onclick=()=>tab('feed');$('#nC').onclick=()=>tab('cam');
+
+function stopCam(){stream?.getTracks().forEach(t=>t.stop());stream=null}
+async function startCam(){stopCam();
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:1280}},audio:false});
+  $('#vid').srcObject=stream;$('#vid').style.transform=facing==='user'?'scaleX(-1)':'none'}
+ catch{toast('Không mở được camera. Hãy cho phép quyền camera cho trang này.')}}
+function reset(){blob=null;$('#pv').hidden=true;$('#vid').hidden=false;$('#cap').hidden=true;$('#cap').value='';$('#r1').hidden=false;$('#r2').hidden=true}
+$('#flip').onclick=()=>{facing=facing==='user'?'environment':'user';startCam()};
+$('#shot').onclick=()=>{const v=$('#vid');if(!v.videoWidth)return;
+ const s=Math.min(v.videoWidth,v.videoHeight),n=Math.min(s,800),c=document.createElement('canvas');c.width=c.height=n;
+ const x=c.getContext('2d');if(facing==='user'){x.translate(n,0);x.scale(-1,1)}
+ x.drawImage(v,(v.videoWidth-s)/2,(v.videoHeight-s)/2,s,s,0,0,n,n);
+ c.toBlob(b=>{blob=b;$('#pv').src=URL.createObjectURL(b);$('#pv').hidden=false;$('#vid').hidden=true;$('#cap').hidden=false;$('#r1').hidden=true;$('#r2').hidden=false},'image/jpeg',.75)};
+$('#again').onclick=reset;
+$('#post').onclick=async()=>{if(!blob)return;const b=$('#post');b.disabled=true;b.textContent='Đang đăng…';
+ const path=`${me.id}/${crypto.randomUUID()}.jpg`;
+ let{error}=await sb.storage.from('photos').upload(path,blob,{contentType:'image/jpeg',cacheControl:'31536000'});
+ if(!error)({error}=await sb.from('photos').insert({path,caption:$('#cap').value.trim()||null}));
+ b.disabled=false;b.textContent='Đăng';
+ if(error){toast('Chưa đăng được ảnh. Thử lại nhé.');return}
+ toast('Đã đăng!');tab('feed')};
+
+if(/iphone|ipad/i.test(navigator.userAgent)&&!navigator.standalone)$('#ios').hidden=false;
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
