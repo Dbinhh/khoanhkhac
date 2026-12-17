@@ -80,8 +80,9 @@ $('#go').onclick=async()=>{
   const name=$('#name').value.trim(),invite_code=$('#code').value.trim();
   if(!name||!invite_code)msg.textContent='Nhập tên hiển thị và mã mời.';
   else{
-   const{data:ok}=await sb.rpc('check_invite',{code:invite_code});
-   if(!ok)msg.textContent='Mã mời chưa đúng.';
+   const{data:ok,error:ce}=await sb.rpc('check_invite',{code:invite_code});
+   if(ce)msg.textContent='Chưa kết nối được máy chủ: '+ce.message;
+   else if(!ok)msg.textContent='Mã mời chưa đúng.';
    else{const{error}=await sb.auth.signUp({email,password,options:{data:{name,invite_code}}});
     if(error)msg.textContent=/already/i.test(error.message)?'Email này đã có tài khoản.':'Chưa tạo được tài khoản: '+error.message}
   }
