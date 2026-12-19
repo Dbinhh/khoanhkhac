@@ -55,7 +55,7 @@ article{content-visibility:auto;contain-intrinsic-size:auto 460px}
  <p id="dbg" class="hint"></p>
 </section>
 <section id="app" class="view" hidden>
- <header><b>Khoảnh Khắc</b><button id="out" class="ghost">Đăng xuất</button></header>
+ <header><b>Khoảnh Khắc</b><span><button id="bell" class="ghost" hidden>🔔 Thông báo</button><button id="out" class="ghost">Đăng xuất</button></span></header>
  <main id="feed"></main>
  <main id="cam" hidden>
   <div class="frame"><video id="vid" playsinline muted autoplay></video><img id="pv" alt="Ảnh vừa chụp" hidden></div>
@@ -68,7 +68,7 @@ article{content-visibility:auto;contain-intrinsic-size:auto 460px}
 <div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.79.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script>try{document.getElementById('dbg').textContent='v4 · '+new URL(SUPABASE_URL).host+' · khoá '+SUPABASE_ANON_KEY.length+' ký tự'}catch(e){document.getElementById('dbg').textContent='v4 · config.js chưa đúng: '+e.message}</script>
+<script>try{document.getElementById('dbg').textContent='v5 · '+new URL(SUPABASE_URL).host+' · khoá '+SUPABASE_ANON_KEY.length+' ký tự'}catch(e){document.getElementById('dbg').textContent='v5 · config.js chưa đúng: '+e.message}</script>
 <script>
 const $=s=>document.querySelector(s),sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 let me=null,mode='in',facing='user',stream,blob,chan;
@@ -98,7 +98,7 @@ $('#go').onclick=async()=>{
  $('#go').disabled=false};
 
 sb.auth.onAuthStateChange((_e,s)=>{const was=me?.id;me=s?.user||null;$('#auth').hidden=!!me;$('#app').hidden=!me;
- if(me&&me.id!==was)setTimeout(async()=>{await loadNames();tab('feed');live()},0);
+ if(me&&me.id!==was)setTimeout(async()=>{await loadNames();tab('feed');live();bellUI();if(canPush()&&Notification.permission==='granted')savePush(true)},0);
  if(!me){stopCam();if(chan){sb.removeChannel(chan);chan=null}}});
 $('#out').onclick=()=>sb.auth.signOut();
 
@@ -171,6 +171,18 @@ $('#post').onclick=async()=>{if(!blob)return;const b=$('#post');b.disabled=true;
  if(error){toast('Chưa đăng được ảnh: '+(error.message||''));return}
  toast('Đã đăng!');lastLoad=0;tab('feed')};
 
+const VAPID_PUBLIC_KEY='BJutGHjX3dM5hls2GP3xZuSyJ1bAJDMygZQi1pz0vFwLaiv629eMNo04u7eVZV-1QuewASBzw2eQRX0HcQeQgPU';
+const b64=k=>Uint8Array.from(atob((k+'='.repeat((4-k.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const canPush=()=>'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
+function bellUI(){$('#bell').hidden=canPush()?Notification.permission==='granted':!(/iphone|ipad/i.test(navigator.userAgent)&&!navigator.standalone)}
+async function savePush(silent){try{const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+ if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(VAPID_PUBLIC_KEY)});
+ const j=sub.toJSON(),{error}=await sb.from('push_subscriptions').upsert({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,user_id:me.id},{onConflict:'endpoint'});
+ if(error)throw error;return true}catch(e){if(!silent)toast('Chưa bật được thông báo: '+(e.message||e));return false}}
+$('#bell').onclick=async()=>{
+ if(!canPush()){toast('Bấm Chia sẻ, chọn "Thêm vào MH chính", rồi mở app từ biểu tượng để bật thông báo.');return}
+ if(Notification.permission==='denied'){toast('Bạn đã chặn thông báo. Hãy bật lại trong cài đặt trình duyệt hoặc điện thoại.');return}
+ if(await Notification.requestPermission()==='granted'&&await savePush()){toast('Đã bật thông báo!');bellUI()}};
 if(/iphone|ipad/i.test(navigator.userAgent)&&!navigator.standalone)$('#ios').hidden=false;
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
